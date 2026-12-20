@@ -47,7 +47,7 @@ services:
             BODHVEDA_ALERT_DISCORD_WEBHOOK_URL: ${BODHVEDA_ALERT_DISCORD_WEBHOOK_URL:-}
             TZ: ${TZ}
         ports:
-            - 1338:1338
+            - 127.0.0.1:1338:1338
         networks:
             - bodhveda_network
             - caddy_net

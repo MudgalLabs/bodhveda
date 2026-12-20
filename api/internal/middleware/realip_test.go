@@ -11,6 +11,7 @@ func TestProxiedClientIP(t *testing.T) {
 
 	cases := []struct {
 		name    string
+		peer    string // defaults to peer (a Caddy-like private address)
 		headers map[string][]string
 		want    string
 	}{
@@ -40,6 +41,22 @@ func TestProxiedClientIP(t *testing.T) {
 		},
 		{name: "garbage is ignored", headers: map[string][]string{"X-Forwarded-For": {"not-an-ip"}}, want: peer},
 		{name: "ipv6", headers: map[string][]string{"X-Forwarded-For": {"2001:db8::1"}}, want: "2001:db8::1"},
+		{
+			// Hitting the published port directly, bypassing Caddy: the
+			// client wrote X-Forwarded-For itself, so it is not believed.
+			name:    "direct public client cannot spoof forwarded-for",
+			peer:    "198.51.100.9:40000",
+			headers: map[string][]string{"X-Forwarded-For": {"203.0.113.7"}},
+			want:    "198.51.100.9:40000",
+		},
+		{
+			// Tailscale (100.64.0.0/10) is not a proxy we run.
+			name:    "tailscale peer is not a trusted proxy",
+			peer:    "100.95.1.2:40000",
+			headers: map[string][]string{"X-Forwarded-For": {"203.0.113.7"}},
+			want:    "100.95.1.2:40000",
+		},
+		{name: "loopback proxy is trusted", peer: "127.0.0.1:40000", headers: map[string][]string{"X-Forwarded-For": {"203.0.113.7"}}, want: "203.0.113.7"},
 	}
 
 	for _, c := range cases {
@@ -49,6 +66,9 @@ func TestProxiedClientIP(t *testing.T) {
 
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.RemoteAddr = peer
+			if c.peer != "" {
+				req.RemoteAddr = c.peer
+			}
 			for k, vs := range c.headers {
 				for _, v := range vs {
 					req.Header.Add(k, v)
