@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"testing"
 
-	// chi v1 — the version cmd/api/routes.go and tantra's httpx.ParamInt use.
+	// chi v5 — the version cmd/api/routes.go and tantra's httpx.ParamInt use.
 	// Mounting on chi/v5 here would silently fail to resolve URL params, since
 	// each version keeps its route context under its own key.
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mudgallabs/bodhveda/internal/pg"
 	"github.com/mudgallabs/bodhveda/internal/service"

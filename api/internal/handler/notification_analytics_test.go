@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	// chi v1 — the version cmd/api/routes.go and tantra's httpx.ParamInt use.
-	"github.com/go-chi/chi"
+	// chi v5 — the version cmd/api/routes.go and tantra's httpx.ParamInt use.
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mudgallabs/bodhveda/internal/middleware"
 	"github.com/mudgallabs/bodhveda/internal/pg"
