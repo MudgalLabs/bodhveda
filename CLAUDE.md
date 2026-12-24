@@ -50,6 +50,10 @@ make down          # stop docker stack
 make logs
 make db            # psql shell into the dev db
 
+# Prod data. The VPS backs up its db nightly via scripts/prod-backup.sh (host crontab).
+make pull_latest     # newest prod backup -> ~/bodhveda-backups (pull_backups fetches all)
+make restore_backup  # DESTRUCTIVE: replaces the local db with it; only run if the user asks
+
 # Build everything (api + console).
 make build
 make build_api     # go build -o ./bin/bodhveda ./cmd/api

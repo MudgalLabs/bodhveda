@@ -1,7 +1,8 @@
 .PHONY: up dev down logs db build build_console build_api \
 	sdk_build sdk_build_js_core sdk_build_js_react sdk_build_go \
 	sdk_publish_js_core sdk_publish_js_react sdk_tag_go \
-	sdk_pack_js_core sdk_pack_js_react
+	sdk_pack_js_core sdk_pack_js_react \
+	pull_backups pull_latest prune_local_backups restore_backup
 
 up:
 	docker compose up db redis asynqmon -d
@@ -58,6 +59,48 @@ build_console:
 
 build_api:
 	@cd api && go build -o ./bin/bodhveda ./cmd/api
+
+# ---------------------------------------------------------------------------
+# Backups
+#
+# The VPS backs up its own db nightly (scripts/prod-backup.sh, host crontab,
+# keeps 7). To load prod's data into your local db:
+#
+#   make pull_latest      # fetch the newest archive
+#   make restore_backup   # REPLACES your local db with it
+# ---------------------------------------------------------------------------
+VPS_USER ?= ceoshikhar
+VPS_HOST ?= odin
+VPS_BACKUP_DIR ?= /home/ceoshikhar/bodhveda-backups
+LOCAL_BACKUP_DIR ?= $(HOME)/bodhveda-backups
+KEEP_BACKUPS ?= 7
+
+# Fetch every archive on the VPS that isn't already local. No -z: a zip is
+# already compressed. A failed rsync stops make before anything is pruned.
+pull_backups:
+	@mkdir -p -m 700 "$(LOCAL_BACKUP_DIR)"
+	@rsync -av --ignore-existing --include='bodhveda_db_*.zip' --exclude='*' \
+		"$(VPS_USER)@$(VPS_HOST):$(VPS_BACKUP_DIR)/" "$(LOCAL_BACKUP_DIR)/"
+	@$(MAKE) --no-print-directory prune_local_backups
+
+# Fetch only the newest archive.
+pull_latest:
+	@mkdir -p -m 700 "$(LOCAL_BACKUP_DIR)"
+	@latest=$$(ssh "$(VPS_USER)@$(VPS_HOST)" 'ls -1 $(VPS_BACKUP_DIR)/bodhveda_db_*.zip | sort | tail -n 1'); \
+	[ -n "$$latest" ] || { echo "no backups found on $(VPS_HOST)"; exit 1; }; \
+	rsync -av --ignore-existing "$(VPS_USER)@$(VPS_HOST):$$latest" "$(LOCAL_BACKUP_DIR)/"
+	@$(MAKE) --no-print-directory prune_local_backups
+
+# Keep the newest KEEP_BACKUPS local archives. Names sort chronologically.
+prune_local_backups:
+	@[ "$(KEEP_BACKUPS)" -ge 1 ] || { echo "KEEP_BACKUPS must be at least 1"; exit 1; }
+	@find "$(LOCAL_BACKUP_DIR)" -maxdepth 1 -type f -name 'bodhveda_db_*.zip' | sort -r | tail -n +$$(($(KEEP_BACKUPS) + 1)) | \
+		while IFS= read -r old; do rm -f -- "$$old" && echo "pruned $$(basename "$$old")"; done
+
+# LOCAL only: the script refuses to run on the VPS. ARCHIVE=path/to.zip picks a
+# specific archive instead of the newest.
+restore_backup:
+	@BACKUP_DIR="$(LOCAL_BACKUP_DIR)" ./scripts/db-restore.sh $(if $(ARCHIVE),"$(ARCHIVE)")
 
 # ---------------------------------------------------------------------------
 # SDK release
